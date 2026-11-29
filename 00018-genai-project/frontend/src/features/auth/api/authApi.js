@@ -14,12 +14,8 @@ let refreshRequest;
  * @returns {Promise<{user: object, accessToken: string}>} Authenticated session.
  */
 export async function registerAccount(credentials) {
-  try{
-    const response = await http.post("/register", credentials);
+  const response = await http.post("/register", credentials);
   return response.data.data;
-  }catch(err){
-    console.error(err)
-  }
 }
 
 /**

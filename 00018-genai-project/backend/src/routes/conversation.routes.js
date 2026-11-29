@@ -1,0 +1,20 @@
+import { Router } from 'express';
+import { sendMessageValidator } from '../validators/conversation.validator.js';
+import { requireAuth } from '../middleware/auth.middleware.js';
+import { validate } from '../middleware/validate.middleware.js';
+import { handleMessage } from '../controller/conversation.controller.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+const router = Router();
+
+// Define your conversation routes here
+
+/**
+ * @POST 
+ * @route /api/v1/conversation
+ * @desc handle the user message
+ * req.body should contain the user message and conversation ID (conversationId is optional)
+ */
+
+router.post("/", asyncHandler(requireAuth), sendMessageValidator, validate, asyncHandler(handleMessage));
+
+export default router;

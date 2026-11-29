@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const required = ["MONGODB_URI", "ACCESS_TOKEN_SECRET", "REFRESH_TOKEN_SECRET"];
+const required = ["MONGODB_URI", "ACCESS_TOKEN_SECRET", "REFRESH_TOKEN_SECRET", 'GROQ_API_KEY'];
 const missing = required.filter((key) => !process.env[key]?.trim());
 
 if (missing.length > 0) {
@@ -31,12 +31,15 @@ if (!["development", "production", "test"].includes(nodeEnv)) {
 
 /**
  * Validated runtime configuration shared by the API.
- * @type {Readonly<{mongodbUri: string, port: number, nodeEnv: string, accessTokenSecret: string, refreshTokenSecret: string}>}
+ * @type {Readonly<{mongodbUri: string, port: number, nodeEnv: string, accessTokenSecret: string, refreshTokenSecret: string, GROQ_API_KEY: string}>}
  */
-export const config = Object.freeze({
+export const env = Object.freeze({
   mongodbUri: process.env.MONGODB_URI,
   port,
   nodeEnv,
   accessTokenSecret: process.env.ACCESS_TOKEN_SECRET,
   refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET,
+  GROQ_API_KEY: process.env.GROQ_API_KEY,
 });
+
+export const config = env;

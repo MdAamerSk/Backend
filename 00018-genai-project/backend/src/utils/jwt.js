@@ -1,47 +1,49 @@
-import { randomUUID } from "node:crypto";
-import jwt from "jsonwebtoken";
-import { config } from "../config/env.js";
+import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
+import { AppError } from './AppError.js';
+
+const issuer = 'downbot';
 
 /**
- * Creates a short-lived access token.
- * @param {{ id: string, email: string }} user Token subject data.
- * @returns {string} Signed access token.
+ * @param {{id: string | import('mongoose').Types.ObjectId, email: string}} user User claims.
+ * @returns {{accessToken: string, refreshToken: string}} Independently signed, uniquely identified JWTs.
  */
-export function createAccessToken(user) {
-  return jwt.sign(user, config.accessTokenSecret, {
-    expiresIn: "15m",
-    jwtid: randomUUID(),
-  });
+export function issueTokens(user) {
+  const payload = { id: String(user.id), email: user.email };
+  return {
+    accessToken: jwt.sign(payload, env.accessTokenSecret, {
+      algorithm: 'HS256', expiresIn: '15m', issuer, audience: 'downbot:access', jwtid: randomUUID(),
+    }),
+    refreshToken: jwt.sign(payload, env.refreshTokenSecret, {
+      algorithm: 'HS256', expiresIn: '7d', issuer, audience: 'downbot:refresh', jwtid: randomUUID(),
+    }),
+  };
+}
+
+function verify(token, secret, audience) {
+  const payload = jwt.verify(token, secret, { algorithms: ['HS256'], issuer, audience });
+  if (payload === null || typeof payload !== 'object' || !/^[a-f\d]{24}$/i.test(payload.id)
+    || typeof payload.email !== 'string') {
+    throw new AppError(401, 'Invalid or expired token');
+  }
+  return payload;
 }
 
 /**
- * Creates a seven-day refresh token.
- * @param {{ id: string, email: string }} user Token subject data.
- * @returns {string} Signed refresh token.
- */
-export function createRefreshToken(user) {
-  return jwt.sign(user, config.refreshTokenSecret, {
-    expiresIn: "7d",
-    jwtid: randomUUID(),
-  });
-}
-
-/**
- * Verifies an access token.
- * @param {string} token Signed access token.
- * @returns {jwt.JwtPayload | string} Verified payload.
- * @throws {jwt.JsonWebTokenError} When the token is invalid or expired.
+ * @param {string} token Bearer access token.
+ * @returns {import('jsonwebtoken').JwtPayload} Verified user claims.
+ * @throws {Error} Invalid or expired JWT.
  */
 export function verifyAccessToken(token) {
-  return jwt.verify(token, config.accessTokenSecret);
+  return verify(token, env.accessTokenSecret, 'downbot:access');
 }
 
 /**
- * Verifies a refresh token.
- * @param {string} token Signed refresh token.
- * @returns {jwt.JwtPayload | string} Verified payload.
- * @throws {jwt.JsonWebTokenError} When the token is invalid or expired.
+ * @param {string} token Refresh cookie value.
+ * @returns {import('jsonwebtoken').JwtPayload} Verified user claims.
+ * @throws {Error} Invalid or expired JWT.
  */
 export function verifyRefreshToken(token) {
-  return jwt.verify(token, config.refreshTokenSecret);
+  return verify(token, env.refreshTokenSecret, 'downbot:refresh');
 }

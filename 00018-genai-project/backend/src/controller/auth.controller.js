@@ -9,11 +9,7 @@ import {
 import { config } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
 import { sendSuccess } from "../utils/apiResponse.js";
-import {
-  createAccessToken,
-  createRefreshToken,
-  verifyRefreshToken,
-} from "../utils/jwt.js";
+import { issueTokens, verifyRefreshToken } from "../utils/jwt.js";
 
 const refreshCookieOptions = {
   httpOnly: true,
@@ -54,9 +50,10 @@ export async function register(req, res) {
     email: req.body.email,
     password: req.body.password,
   });
-  const tokenSubject = { id: user._id.toString(), email: user.email };
-  const accessToken = createAccessToken(tokenSubject);
-  const refreshToken = createRefreshToken(tokenSubject);
+  const { accessToken, refreshToken } = issueTokens({
+    id: user._id || user.id,
+    email: user.email,
+  });
   await updateRefreshToken(user._id.toString(), refreshToken);
   res.cookie("refreshToken", refreshToken, refreshCookieOptions);
   return sendSuccess(res, 201, "Registration successful", {
@@ -76,9 +73,10 @@ export async function login(req, res) {
     throw new AppError(401, "Invalid credentials");
   }
 
-  const tokenSubject = { id: user._id.toString(), email: user.email };
-  const accessToken = createAccessToken(tokenSubject);
-  const refreshToken = createRefreshToken(tokenSubject);
+  const { accessToken, refreshToken } = issueTokens({
+    id: user._id || user.id,
+    email: user.email,
+  });
   await updateRefreshToken(user._id.toString(), refreshToken);
   res.cookie("refreshToken", refreshToken, refreshCookieOptions);
   return sendSuccess(res, 200, "Login successful", {
@@ -106,9 +104,10 @@ export async function refresh(req, res) {
     throw new AppError(401, "Invalid refresh token");
   }
 
-  const tokenSubject = { id: user._id.toString(), email: user.email };
-  const accessToken = createAccessToken(tokenSubject);
-  const nextRefreshToken = createRefreshToken(tokenSubject);
+  const { accessToken, refreshToken: nextRefreshToken } = issueTokens({
+    id: user._id || user.id,
+    email: user.email,
+  });
   await updateRefreshToken(user._id.toString(), nextRefreshToken);
   res.cookie("refreshToken", nextRefreshToken, refreshCookieOptions);
   return sendSuccess(res, 200, "Session refreshed", {

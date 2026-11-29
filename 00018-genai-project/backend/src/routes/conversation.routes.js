@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { sendMessageValidator } from '../validators/conversation.validator.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
-import { handleMessage } from '../controller/conversation.controller.js';
+import { handleMessage, getAllConversations, getMessagesByConversation } from '../controller/conversation.controller.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 const router = Router();
 
@@ -17,4 +17,18 @@ const router = Router();
 
 router.post("/", asyncHandler(requireAuth), sendMessageValidator, validate, asyncHandler(handleMessage));
 
+/**
+ * @GET
+ * @route /api/v1/conversation/
+ * @desc get all the conversation of the user
+ */
+router.get("/", requireAuth, getAllConversations);
+
+
+/**
+ * @GET
+ * @route /api/v1/conversation/messages/:conversationId
+ * @desc get all messages of a specific conversation
+ */
+router.get("/messages/:conversationId", requireAuth, getMessagesByConversation);
 export default router;

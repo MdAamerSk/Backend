@@ -44,7 +44,9 @@ export default function MessageItem({ message, isStreaming = false }) {
             <span className="h-2 w-2 rounded-full bg-[#867077] animate-bounce" style={{ animationDelay: "150ms" }} />
             <span className="h-2 w-2 rounded-full bg-[#867077] animate-bounce" style={{ animationDelay: "300ms" }} />
           </div>
-        ) : null}
+        ) : (
+          <div className="text-xs text-[#A09E9F] italic py-1">No response received</div>
+        )}
       </div>
     </div>
   );

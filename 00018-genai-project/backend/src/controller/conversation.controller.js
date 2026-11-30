@@ -4,21 +4,26 @@ import { env } from "../config/env.js";
 import { generateTitle } from '../services/ai/ai-title.service.js';
 import { createConversation, findConversationByIdAndUser, findConversationsByUser } from '../DAO/conversation.dao.js';
 import { findMessagesByConversation, createMessage } from '../DAO/message.dao.js';
-import { HumanMessage, AIMessage, SystemMessage } from 'langchain';
+import { HumanMessage, SystemMessage, createAgent, AIMessage, AIMessageChunk } from 'langchain';
 import { MCPAdapter } from "@langchain/mcp-adapters";
-import { createAgent } from "langchain";
 import model from "../services/ai/main.service.js";
 
 
-const adapter = new MCPAdapter({
-    servers: {
-        tavily: {
-            url: env.TAVILY_URL
-        }
+let tools = [];
+try {
+    if (env.TAVILY_URL) {
+        const adapter = new MCPAdapter({
+            servers: {
+                tavily: {
+                    url: env.TAVILY_URL
+                }
+            }
+        });
+        tools = await adapter.listTools();
     }
-});
-
-const tools = await adapter.listTools();
+} catch (error) {
+    console.error("Warning: Failed to load MCP tools:", error.message);
+}
 
 const agent = createAgent({
     model,
@@ -86,8 +91,8 @@ export async function handleMessage(req, res, next) {
             `),
             ...messages
         ]
-    },{
-        streamMode:"messages"
+    }, {
+        streamMode: "messages"
     });
 
     // ––––––––––––––––––––– set headers for SSE ––––––––––––––––––––––
@@ -102,25 +107,33 @@ export async function handleMessage(req, res, next) {
     })}\n\n`);
 
     let aiChunk = null;
-    for await (const [chunk] of stream) {
-        if (aiChunk == null) {
-            aiChunk = chunk;
-        } else {
-            aiChunk = aiChunk.concat(chunk);
+    try {
+        for await (const [chunk] of stream) {
+            if (chunk instanceof AIMessageChunk) {
+                if (aiChunk == null) {
+                    aiChunk = chunk;
+                } else {
+                    aiChunk = aiChunk.concat(chunk);
+                }
+                if (chunk.content) {
+                    res.write(`data: ${JSON.stringify({ chunk: chunk.content })}\n\n`);
+                }
+            }
         }
-
-        res.write(`data: ${JSON.stringify({ chunk: chunk.content })}\n\n`);
+    } catch (streamError) {
+        console.error("Error during agent stream:", streamError);
+        res.write(`data: ${JSON.stringify({ error: streamError.message || "Failed to generate response" })}\n\n`);
+    } finally {
+        res.end();
     }
 
-    // ––––––––––––––––––––– end of SSE –––––––––––––––––––––
-    res.end();
-
-    await createMessage({
-        role: "assistant",
-        content: aiChunk.content,
-        conversation: conversation._id
-    });
-
+    if (aiChunk?.content) {
+        await createMessage({
+            role: "assistant",
+            content: aiChunk.content,
+            conversation: conversation._id
+        });
+    }
 }
 
 

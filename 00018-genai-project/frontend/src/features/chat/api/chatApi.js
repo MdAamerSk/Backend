@@ -109,6 +109,10 @@ export async function streamMessageRequest({
 
         try {
           const parsed = JSON.parse(dataStr);
+          if (parsed.error) {
+            onError?.(new Error(parsed.error));
+            return;
+          }
           if (parsed.conversationId) {
             onMetadata?.({
               conversationId: parsed.conversationId,
@@ -128,6 +132,10 @@ export async function streamMessageRequest({
     if (buffer.trim().startsWith("data:")) {
       try {
         const parsed = JSON.parse(buffer.trim().slice(5).trim());
+        if (parsed.error) {
+          onError?.(new Error(parsed.error));
+          return;
+        }
         if (parsed.conversationId) {
           onMetadata?.({
             conversationId: parsed.conversationId,

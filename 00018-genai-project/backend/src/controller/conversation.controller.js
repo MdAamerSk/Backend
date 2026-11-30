@@ -6,6 +6,7 @@ import { createConversation, findConversationByIdAndUser, findConversationsByUse
 import { findMessagesByConversation, createMessage } from '../DAO/message.dao.js';
 import { HumanMessage, SystemMessage, createAgent, AIMessage, AIMessageChunk } from 'langchain';
 import { MCPAdapter } from "@langchain/mcp-adapters";
+import { getUserContext, setUserContext} from "../services/ai/memory.tool.js"
 import model from "../services/ai/main.service.js";
 
 
@@ -27,7 +28,7 @@ try {
 
 const agent = createAgent({
     model,
-    tools
+    tools: [ setUserContext, getUserContext, ...tools ],
 });
 
 /**
@@ -92,7 +93,10 @@ export async function handleMessage(req, res, next) {
             ...messages
         ]
     }, {
-        streamMode: "messages"
+        streamMode: "messages",
+        configurable: {
+            userId: user.id
+        }
     });
 
     // ––––––––––––––––––––– set headers for SSE ––––––––––––––––––––––

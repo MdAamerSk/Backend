@@ -2,10 +2,28 @@ import { AppError } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { env } from "../config/env.js";
 import { generateTitle } from '../services/ai/ai-title.service.js';
-import { createConversation,findConversationByIdAndUser,findConversationsByUser } from '../DAO/conversation.dao.js';
+import { createConversation, findConversationByIdAndUser, findConversationsByUser } from '../DAO/conversation.dao.js';
 import { findMessagesByConversation, createMessage } from '../DAO/message.dao.js';
-import { HumanMessage,AIMessage } from 'langchain';
+import { HumanMessage, AIMessage, SystemMessage } from 'langchain';
+import { MCPAdapter } from "@langchain/mcp-adapters";
+import { createAgent } from "langchain";
 import model from "../services/ai/main.service.js";
+
+
+const adapter = new MCPAdapter({
+    servers: {
+        tavily: {
+            url: env.TAVILY_URL
+        }
+    }
+});
+
+const tools = await adapter.listTools();
+
+const agent = createAgent({
+    model,
+    tools
+});
 
 /**
  * @POST 
@@ -40,7 +58,7 @@ export async function handleMessage(req, res, next) {
      * this messages are the once that are saved in db
     */
 
-     const messages = (await findMessagesByConversation(conversation.id))
+    const messages = (await findMessagesByConversation(conversation.id))
         .map(msg => {
             if (msg.role === "user") {
                 return new HumanMessage(msg.content);
@@ -51,15 +69,26 @@ export async function handleMessage(req, res, next) {
         }).filter(Boolean)
 
     //current message of user
-     messages.push(new HumanMessage(content));
+    messages.push(new HumanMessage(content));
 
-      await createMessage({
+    await createMessage({
         role: "user",
         content: content,
         conversation: conversation._id
     })
 
-    const stream = await model.stream(messages);
+
+
+    const stream = await agent.stream({
+        messages: [
+            new SystemMessage(`
+            -Your name is Samvaad
+            `),
+            ...messages
+        ]
+    },{
+        streamMode:"messages"
+    });
 
     // ––––––––––––––––––––– set headers for SSE ––––––––––––––––––––––
     res.setHeader('Content-Type', 'text/event-stream');
@@ -73,7 +102,7 @@ export async function handleMessage(req, res, next) {
     })}\n\n`);
 
     let aiChunk = null;
-    for await (const chunk of stream) {
+    for await (const [chunk] of stream) {
         if (aiChunk == null) {
             aiChunk = chunk;
         } else {

@@ -1,0 +1,44 @@
+services:
+  server:
+    build:
+      context: ./server
+    ports:
+      - "8080:3000"
+    networks:
+      - production
+    environment:
+      - MONGO_URL=mongodb://mongo:27017
+      - REDIS_URL=redis://redis:6379
+
+
+  mongo:
+    image: mongo:8.2
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - production
+    volumes:
+      - mongo-data:/data/db
+
+  redis:
+    image: redis:8
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - production
+    volumes:
+      - redis-data:/data
+
+networks:
+  production:
+    driver: bridge
+
+volumes:
+  mongo-data:
+  redis-data:
